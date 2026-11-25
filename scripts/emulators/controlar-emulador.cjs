@@ -1,17 +1,20 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const net = require("node:net");
 const { spawn } = require("node:child_process");
 
 const raiz = path.resolve(__dirname, "..", "..");
 const backups = path.join(raiz, "backups");
 const indicador = path.join(backups, "backup-ativo.txt");
 const sinal = path.join(backups, "encerrar-emulador.sinal");
-const arquivoHistorico = path.join(backups, "arquivo", "emuladores-antigos");
-
-const firebaseJs = path.join(
-  process.env.APPDATA,
-  "npm/node_modules/firebase-tools/lib/bin/firebase.js"
-);
+const trava = path.join(backups, "sessao-emulador.lock");
+const configuracao = path.join(raiz, "firebase.json");
+const { PROJETO_LOCAL } = require("../../functions/isolamento-ambientes.cjs");
+const firebaseRelativo = "node_modules/firebase-tools/lib/bin/firebase.js";
+const firebaseJs = [
+  path.join(raiz, firebaseRelativo),
+  path.join(process.env.APPDATA || raiz, "npm", firebaseRelativo),
+].find((arquivo) => fs.existsSync(arquivo));
 
 const arquivos = [
   "firebase-export-metadata.json",
@@ -39,23 +42,50 @@ function validarBackup(diretorio) {
   }
 }
 
-function executar(argumentos, stdio = "inherit") {
-  return spawn(process.execPath, [firebaseJs, ...argumentos], {
+function iniciarProcesso(executavel, argumentos) {
+  const processo = spawn(executavel, argumentos, {
     cwd: raiz,
-    stdio,
+    // Pipes preservam os logs e permitem ao Windows iniciar sem uma janela de console.
+    stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true
+  });
+  processo.stdout.pipe(process.stdout, { end: false });
+  processo.stderr.pipe(process.stderr, { end: false });
+  return processo;
+}
+
+function executar(argumentos) {
+  return iniciarProcesso(process.execPath, [firebaseJs, ...argumentos]);
+}
+
+function aguardar(processo, operacao) {
+  return new Promise((resolve, reject) => {
+    processo.once("error", reject);
+    processo.once("close", (codigo, sinal) => {
+      if (codigo === 0) resolve();
+      else reject(new Error(operacao + " encerrou com " +
+        (sinal ? "sinal " + sinal : "codigo " + codigo)));
+    });
   });
 }
 
-function aguardar(processo) {
-  return new Promise((resolve, reject) => {
-    processo.once("error", reject);
-    processo.once("exit", (codigo) => {
-      codigo === 0
-        ? resolve()
-        : reject(new Error(`Processo terminou com codigo ${codigo}`));
+async function verificarPortas() {
+  const { emulators } = JSON.parse(fs.readFileSync(configuracao, "utf8"));
+  const servicos = ["auth", "firestore", "functions"];
+  if (emulators.ui?.enabled) servicos.push("ui");
+
+  for (const nome of servicos) {
+    const { host, port } = emulators[nome];
+    await new Promise((resolve, reject) => {
+      const servidor = net.createServer();
+      servidor.once("error", (erro) => {
+        const motivo = erro.code === "EADDRINUSE" ? "ocupada" : "indisponivel (" + erro.code + ")";
+        reject(new Error("Porta de " + nome + " " + motivo + ": " + host + ":" + port +
+          ". Verifique a sessao existente antes de tentar novamente."));
+      });
+      servidor.listen({ host, port, exclusive: true }, () => servidor.close(resolve));
     });
-  });
+  }
 }
 
 function dataAtual() {
@@ -73,35 +103,8 @@ function dataAtual() {
   ].join("-");
 }
 
-function arquivarBackupAnterior(nomeAnterior, novoNome) {
-  const nomeAtivo = fs.readFileSync(indicador, "utf8").trim();
-  if (nomeAtivo !== novoNome) {
-    throw new Error("Backup ativo mudou durante o encerramento. Arquivamento cancelado.");
-  }
-  if (nomeAnterior === novoNome) {
-    throw new Error("Backup anterior e novo possuem o mesmo nome.");
-  }
-  if (!/^automatico-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/.test(nomeAnterior)) {
-    throw new Error("Nome do backup anterior invalido.");
-  }
-
-  const origem = path.join(backups, nomeAnterior);
-  const destino = path.join(arquivoHistorico, nomeAnterior);
-  if (!fs.existsSync(origem)) {
-    throw new Error("Backup anterior nao encontrado; nada foi movido.");
-  }
-  if (fs.existsSync(destino)) {
-    throw new Error("Destino historico ja existe; nada foi sobrescrito.");
-  }
-  validarBackup(origem);
-  validarBackup(path.join(backups, novoNome));
-  fs.mkdirSync(arquivoHistorico, { recursive: true });
-  fs.renameSync(origem, destino);
-  console.log("Backup anterior arquivado:", nomeAnterior);
-}
-
 async function main() {
-  if (!fs.existsSync(firebaseJs)) {
+  if (!firebaseJs) {
     throw new Error("Firebase CLI nao encontrado.");
   }
 
@@ -117,12 +120,15 @@ async function main() {
 
   const origem = path.join(backups, nome);
   validarBackup(origem);
+  await verificarPortas();
 
   console.log("Importando backup:", nome);
 
   const emulador = executar([
     "emulators:start",
-    "--project", "demo-lolly-closet",
+    "--config", configuracao,
+    "--project", PROJETO_LOCAL,
+    "--only", "auth,firestore,functions",
     "--import", origem
   ]);
 
@@ -138,66 +144,79 @@ async function main() {
   });
 
   let ativo = true;
-  emulador.once("exit", () => { ativo = false; });
+  let falha;
+  const finalizado = aguardar(emulador, "Firebase CLI (emulators:start)").catch((erro) => { falha = erro; }).finally(() => { ativo = false; });
+
+  async function exportar() {
+    const novoNome = "automatico-" + dataAtual();
+    const destino = path.join(backups, novoNome);
+    if (fs.existsSync(destino)) throw new Error("Destino do backup ja existe.");
+
+    console.log("Exportando backup:", novoNome);
+    await aguardar(executar([
+      "emulators:export", destino, "--config", configuracao, "--project", PROJETO_LOCAL
+    ]), "Firebase CLI (emulators:export)");
+    validarBackup(destino);
+
+    if (fs.readFileSync(indicador, "utf8").trim() !== nome) {
+      throw new Error("O indicador do backup mudou durante a sessao.");
+    }
+
+    const temporario = indicador + "." + process.pid + ".tmp";
+    fs.writeFileSync(temporario, novoNome + "\n", { encoding: "utf8", flag: "wx" });
+    fs.renameSync(temporario, indicador);
+    console.log("Backup ativo atualizado:", novoNome);
+  }
 
   console.log("Aguardando solicitacao de encerramento...");
+  while (ativo) {
+    if (!fs.existsSync(sinal)) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      continue;
+    }
 
-  while (ativo && !fs.existsSync(sinal)) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    fs.unlinkSync(sinal);
+    try {
+      await exportar();
+      break;
+    } catch (erro) {
+      console.error("Exportacao nao concluida. Backup anterior preservado. Solicite a parada novamente:", erro.message);
+    }
   }
 
   if (!ativo) {
-    throw new Error("Firebase encerrou antes da solicitacao de parada.");
+    const motivo = falha?.message || "Firebase encerrou antes da exportacao.";
+    throw new Error(motivo + ". Consulte a saida acima e o firebase-debug.log, se disponivel.");
   }
 
-  fs.unlinkSync(sinal);
-
-  const novoNome = `automatico-${dataAtual()}`;
-  const destino = path.join(backups, novoNome);
-
-  if (fs.existsSync(destino)) {
-    throw new Error("Destino do backup ja existe.");
-  }
-
-  console.log("Exportando backup:", novoNome);
-
-  await aguardar(executar([
-    "emulators:export",
-    destino,
-    "--project", "demo-lolly-closet"
-  ]));
-
-  validarBackup(destino);
-
-  const temporario = `${indicador}.tmp`;
-  fs.writeFileSync(temporario, novoNome + "\n", "utf8");
-  fs.renameSync(temporario, indicador);
-
-  console.log("Backup ativo atualizado:", novoNome);
   console.log("Exportacao validada. Encerrando Firebase...");
 
-  const encerramento = spawn("taskkill.exe", [
+  const encerramento = iniciarProcesso("taskkill.exe", [
     "/PID",
     String(emulador.pid),
     "/T",
     "/F"
-  ], {
-    stdio: "inherit",
-    windowsHide: true
-  });
+  ]);
 
-  await aguardar(encerramento);
+  await aguardar(encerramento, "Encerramento do processo Firebase");
+  await finalizado;
   console.log("Solicitacao de encerramento enviada.");
 
+  if (fs.existsSync(sinal)) fs.unlinkSync(sinal);
+  console.log("Backup anterior preservado no local original.");
+}
+
+async function executarSessao() {
+  const arquivo = fs.openSync(trava, "wx");
   try {
-    arquivarBackupAnterior(nome, novoNome);
-  } catch (erro) {
-    console.warn("AVISO: Nao foi possivel arquivar o backup anterior:", erro.message);
-    console.warn("O novo backup ativo foi preservado. Revise o backup antigo manualmente.");
+    await main();
+  } finally {
+    fs.closeSync(arquivo);
+    fs.unlinkSync(trava);
   }
 }
 
-main().catch((erro) => {
+executarSessao().catch((erro) => {
   console.error("ERRO:", erro.message);
   process.exitCode = 1;
 });

@@ -15,7 +15,7 @@ let ambiente;
 
 before(async () => {
   ambiente = await initializeTestEnvironment({
-    projectId: "lojas-lolly",
+    projectId: "demo-lolly-regras",
     firestore: {
       host: "127.0.0.1",
       port: 8081,

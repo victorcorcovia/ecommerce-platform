@@ -113,6 +113,9 @@ verificar-estrutura-backup.cjs
 /scripts/maintenance/
 /scripts/recovery/
 
+# Inicializador do projeto demo e arquivos privados
+!/scripts/emulators/iniciar-emulador.ps1
+!/scripts/emulators/verificar-emulador.cjs
 **/.secret
 **/.secret.*
 /dist-staging/
