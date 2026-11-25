@@ -595,10 +595,11 @@ exports.salvarBannerLoja = onCall(
         referenciaBanner,
         {
           ...novoBanner,
+          [tipo === "cor" ? "imagem" : "cor"]: FieldValue.delete(),
           atualizadoPor: request.auth.uid,
           atualizadoEm: FieldValue.serverTimestamp(),
         },
-        { merge: true },
+        { mergeFields: ["tipo", "imagem", "cor", "atualizadoPor", "atualizadoEm"] },
       );
     });
 
