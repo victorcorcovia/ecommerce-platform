@@ -1,0 +1,7 @@
+{
+  "hosting": {
+    "public": "dist-staging",
+    "predeploy": "node scripts/hosting/verificar-artefato.cjs staging",
+    "ignore": ["firebase.hosting.staging.json", "**/.*", "**/node_modules/**"]
+  }
+}

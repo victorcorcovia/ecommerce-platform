@@ -59,6 +59,12 @@ function verificarControleImagemDisponivel(documento, publicId) {
 // FIREBASE ADMIN
 // ==========================================
 
+const { obterAmbiente } = require("./isolamento-ambientes.cjs");
+
+if (process.env.FUNCTIONS_EMULATOR === "true" && obterAmbiente(process.env) !== "local") {
+  throw new Error("Functions locais exigem projeto demo e emuladores Auth e Firestore em loopback.");
+}
+
 initializeApp();
 
 const db = getFirestore();
@@ -68,6 +74,7 @@ const db = getFirestore();
 // ==========================================
 
 const cloudinaryApiSecret = defineSecret("CLOUDINARY_API_SECRET");
+const segredosCloudinary = process.env.FUNCTIONS_EMULATOR === "true" ? [] : [cloudinaryApiSecret];
 
 // ==========================================
 // CONFIGURAÃ‡Ã•ES GERAIS
@@ -189,7 +196,7 @@ function configurarCloudinary() {
 
 exports.autorizarUploadProduto = onCall(
   {
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     enforceAppCheck: false,
     maxInstances: 5,
   },
@@ -241,7 +248,7 @@ exports.autorizarUploadProduto = onCall(
 
 exports.autorizarUploadBanner = onCall(
   {
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     enforceAppCheck: false,
     maxInstances: 5,
   },
@@ -291,7 +298,7 @@ exports.autorizarUploadBanner = onCall(
 
 exports.autorizarUploadImagemCategoria = onCall(
   {
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     enforceAppCheck: false,
     maxInstances: 5,
   },
@@ -344,7 +351,7 @@ exports.autorizarUploadImagemCategoria = onCall(
 
 exports.salvarImagemCategoria = onCall(
   {
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     enforceAppCheck: false,
     maxInstances: 5,
   },
@@ -466,7 +473,7 @@ exports.salvarImagemCategoria = onCall(
 
 exports.salvarBannerLoja = onCall(
   {
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     enforceAppCheck: false,
     maxInstances: 5,
   },
@@ -737,7 +744,7 @@ exports.removerBannerLoja = onCall(
 
 exports.excluirImagemProduto = onCall(
   {
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     enforceAppCheck: false,
     maxInstances: 5,
   },
@@ -777,7 +784,7 @@ function registrarExclusaoPendente(transacao, { loja, produtoId, publicId }) {
 
 exports.atualizarImagensProduto = onCall(
   {
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     enforceAppCheck: false,
     maxInstances: 5,
   },
@@ -1290,7 +1297,7 @@ exports.processarExclusaoImagemPendente = onDocumentCreated(
   {
     document: "exclusoesImagensPendentes/{exclusaoId}",
     region: "us-central1",
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     maxInstances: 5,
     retry: false,
   },
@@ -1828,7 +1835,7 @@ function validarCoresProduto(cores) {
 
 exports.cadastrarProdutoSeguro = onCall(
   {
-    secrets: [cloudinaryApiSecret],
+    secrets: segredosCloudinary,
     enforceAppCheck: false,
     maxInstances: 5,
   },

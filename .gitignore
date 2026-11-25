@@ -112,3 +112,11 @@ verificar-estrutura-backup.cjs
 # Manter ferramentas de manutencao e recuperacao locais
 /scripts/maintenance/
 /scripts/recovery/
+
+**/.secret
+**/.secret.*
+/dist-staging/
+
+!/scripts/hosting/
+/scripts/hosting/*
+!/scripts/hosting/verificar-artefato.cjs

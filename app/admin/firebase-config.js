@@ -1,20 +1,21 @@
-// ==========================================
-// FIREBASE - CONFIGURAÇÃO
-// ==========================================
 
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { connectAuthEmulator } from "firebase/auth";
-import { connectFirestoreEmulator } from "firebase/firestore";
+import {
+  getAuth,
+  connectAuthEmulator,
+} from "firebase/auth";
+import {
+  getFirestore,
+  connectFirestoreEmulator,
+} from "firebase/firestore";
 import {
   getFunctions,
   connectFunctionsEmulator,
   httpsCallable,
 } from "firebase/functions";
 
-// Configuração do projeto Firebase
-const firebaseConfig = {
+// Firebase de produção
+const producao = {
   apiKey: "AIzaSyAh60FCexFry1q3o2Ba0hzJ0EY7cWC-HbU",
   authDomain: "lojas-lolly.firebaseapp.com",
   projectId: "lojas-lolly",
@@ -24,31 +25,35 @@ const firebaseConfig = {
   measurementId: "G-6QHYSPZJ19",
 };
 
-// Inicializar Firebase
-const app = initializeApp(firebaseConfig);
+// Firebase de homologação
+const homologacao = {
+  apiKey: "AIzaSyDLDjSnA_jHxB9LQ-1_-KtyFbx1N2N0hJs",
+  authDomain: "lolly-homologacao.firebaseapp.com",
+  projectId: "lolly-homologacao",
+  storageBucket: "lolly-homologacao.firebasestorage.app",
+  messagingSenderId: "167008324524",
+  appId: "1:167008324524:web:1ddb75868e4556710e0809",
+};
 
-// Inicializar Authentication
-const auth = getAuth(app);
-
-// Inicializar Cloud Firestore
-const db = getFirestore(app);
-
-// Inicializar Firebase Functions
-const functions = getFunctions(app, "us-central1");
-
-// Conectar aos emuladores somente no ambiente local
-// Conectar aos emuladores somente no ambiente local
-if (import.meta.env.DEV) {
-  const emulatorHost = window.location.hostname;
-
-  connectAuthEmulator(auth, `http://${emulatorHost}:9099`, {
-    disableWarnings: true,
-  });
-
-  connectFirestoreEmulator(db, emulatorHost, 8080);
-
-  connectFunctionsEmulator(functions, emulatorHost, 5001);
+const local = import.meta.env.DEV;
+const modo = import.meta.env.MODE;
+if (local ? modo !== "development" : !["staging", "production"].includes(modo)) {
+  throw new Error("Modo Firebase incompat?vel com o ambiente.");
 }
 
-// Exportar para outros arquivos
+const firebaseConfig = local
+  ? { projectId: "demo-lolly-closet", apiKey: "demo-lolly-closet" }
+  : modo === "staging" ? homologacao : producao;
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const functions = getFunctions(app, "us-central1");
+
+if (local) {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099");
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+}
+
 export { app, auth, db, functions, httpsCallable };

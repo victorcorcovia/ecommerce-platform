@@ -122,7 +122,7 @@ async function main() {
 
   const emulador = executar([
     "emulators:start",
-    "--project", "lojas-lolly",
+    "--project", "demo-lolly-closet",
     "--import", origem
   ]);
 
@@ -164,7 +164,7 @@ async function main() {
   await aguardar(executar([
     "emulators:export",
     destino,
-    "--project", "lojas-lolly"
+    "--project", "demo-lolly-closet"
   ]));
 
   validarBackup(destino);

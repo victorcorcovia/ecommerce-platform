@@ -1,5 +1,9 @@
 {
   "projects": {
-    "default": "lojas-lolly"
-  }
+    "default": "lojas-lolly",
+    "prod": "lojas-lolly",
+    "staging": "lolly-homologacao"
+  },
+  "targets": {},
+  "etags": {}
 }
