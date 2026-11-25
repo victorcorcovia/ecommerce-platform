@@ -1,3 +1,5 @@
+import { IMAGEM_PRODUTO_INDISPONIVEL } from "../imagem-produto.js";
+import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 import { db } from "./firebase-config.js";
 import { functions } from "./firebase-config.js";
 import { httpsCallable } from "firebase/functions";
@@ -66,13 +68,11 @@ async function carregarProdutosNovidades() {
       const imagem = document.createElement("img");
       imagem.className = "produto-novidade-imagem";
 
-      const urlImagem = produto.imagens?.[0]?.url;
+      const urlImagem = urlImagemCloudinary(produto.imagens?.[0]?.url, "produtos");
 
-      if (typeof urlImagem === "string" && urlImagem.startsWith("https://")) {
-        imagem.src = urlImagem;
-      } else {
-        imagem.src = "https://placehold.co/80x100?text=Sem+foto";
-      }
+      imagem.src = urlImagem.startsWith("https://")
+        ? urlImagem
+        : IMAGEM_PRODUTO_INDISPONIVEL;
 
       imagem.alt = produto.nome || "Imagem do produto";
       imagem.loading = "lazy";

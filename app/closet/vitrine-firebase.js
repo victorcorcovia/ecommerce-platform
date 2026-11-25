@@ -1,3 +1,4 @@
+import { IMAGEM_PRODUTO_INDISPONIVEL } from "../imagem-produto.js";
 import { buscarProdutosCloset } from "./produtos-firebase.js";
 import { buscarCategoriasCloset } from "./categorias-firebase.js";
 
@@ -20,7 +21,7 @@ function criarCard(produto) {
 
   const imagem = document.createElement("img");
   imagem.src =
-    produto.imagens?.[0] || "https://placehold.co/350x450?text=Sem+Imagem";
+    produto.imagens?.[0] || IMAGEM_PRODUTO_INDISPONIVEL;
   imagem.alt = produto.nome || "Produto";
   imagem.loading = "lazy";
 

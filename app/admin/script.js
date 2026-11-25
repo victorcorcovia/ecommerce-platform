@@ -1,3 +1,5 @@
+import { IMAGEM_PRODUTO_INDISPONIVEL } from "../imagem-produto.js";
+import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 import {
   carregarCategorias as buscarCategorias,
   cadastrarCategoria,
@@ -684,7 +686,8 @@ if (tabelaProdutos) {
 
           const imagem = document.createElement("img");
 
-          imagem.src = foto.url;
+          const urlVisivel = urlImagemCloudinary(foto.url, "produtos");
+          imagem.src = urlVisivel || IMAGEM_PRODUTO_INDISPONIVEL;
           imagem.alt = `Foto ${indice + 1}`;
           imagem.style.width = "100px";
           imagem.style.height = "100px";

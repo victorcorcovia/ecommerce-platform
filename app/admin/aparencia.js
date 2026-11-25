@@ -1,3 +1,5 @@
+import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
+import { enviarImagemAssinada } from "./cloudinary-upload.js";
 import { db, functions } from "./firebase-config.js";
 
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
@@ -13,40 +15,7 @@ const TAMANHO_MAXIMO_BANNER = 5 * 1024 * 1024;
 
 async function enviarImagemBanner(arquivo, loja) {
   const autorizacao = await autorizarUploadBanner({ loja });
-  const dados = autorizacao.data;
-
-  if (!dados.autorizado) {
-    throw new Error("Upload não autorizado.");
-  }
-
-  const formulario = new FormData();
-
-  formulario.append("file", arquivo);
-  formulario.append("api_key", dados.apiKey);
-  formulario.append("timestamp", String(dados.timestamp));
-  formulario.append("signature", dados.signature);
-  formulario.append("folder", dados.folder);
-  formulario.append("public_id", dados.publicId);
-  formulario.append("overwrite", "false");
-
-  const resposta = await fetch(
-    `https://api.cloudinary.com/v1_1/${dados.cloudName}/image/upload`,
-    {
-      method: "POST",
-      body: formulario,
-    },
-  );
-
-  const resultado = await resposta.json();
-
-  if (!resposta.ok) {
-    throw new Error(resultado.error?.message || "Erro ao enviar imagem.");
-  }
-
-  return {
-    url: resultado.secure_url,
-    publicId: resultado.public_id,
-  };
+  return enviarImagemAssinada(arquivo, autorizacao.data, "banners");
 }
 
 /* ==========================================
@@ -86,9 +55,10 @@ function limparPreviewBanner() {
 }
 
 function mostrarPreviewBanner(url, temporaria = false) {
-  if (!url) return;
+  const urlVisivel = temporaria ? url : urlImagemCloudinary(url, "banners");
+  if (!urlVisivel) return;
 
-  previewBanner.src = url;
+  previewBanner.src = urlVisivel;
   previewBanner.style.display = "block";
 
   containerPreviewBanner.style.display = "inline-block";

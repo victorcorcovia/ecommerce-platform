@@ -1,3 +1,4 @@
+import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 import { db } from "./firebase-config.js";
 import { doc, getDoc } from "firebase/firestore";
 import { buscarCategoriasCloset } from "./categorias-firebase.js";
@@ -23,7 +24,7 @@ async function carregarCategorias() {
       .map((categoria) => ({
         id: categoria.id,
         nome: categoria.nome || categoria.id,
-        imagem: imagens[categoria.id]?.url,
+        imagem: urlImagemCloudinary(imagens[categoria.id]?.url, "categorias"),
       }))
       .filter((categoria) => categoria.imagem)
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));

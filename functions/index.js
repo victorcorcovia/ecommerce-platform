@@ -59,7 +59,7 @@ function verificarControleImagemDisponivel(documento, publicId) {
 // FIREBASE ADMIN
 // ==========================================
 
-const { obterAmbiente } = require("./isolamento-ambientes.cjs");
+const { RAIZ_CLOUDINARY_LEGADA, obterCloudName, obterPastaImagem, imagemDoAmbiente, obterAmbiente } = require("./isolamento-ambientes.cjs");
 
 if (process.env.FUNCTIONS_EMULATOR === "true" && obterAmbiente(process.env) !== "local") {
   throw new Error("Functions locais exigem projeto demo e emuladores Auth e Firestore em loopback.");
@@ -74,7 +74,10 @@ const db = getFirestore();
 // ==========================================
 
 const cloudinaryApiSecret = defineSecret("CLOUDINARY_API_SECRET");
+// O emulador n?o deve buscar segredos no Secret Manager.
+const cloudinaryChaveHomologacao = defineSecret("CLOUDINARY_STAGING_API_KEY");
 const segredosCloudinary = process.env.FUNCTIONS_EMULATOR === "true" ? [] : [cloudinaryApiSecret];
+if (obterAmbiente(process.env) === "staging") segredosCloudinary.push(cloudinaryChaveHomologacao);
 
 // ==========================================
 // CONFIGURAÃ‡Ã•ES GERAIS
@@ -86,28 +89,20 @@ setGlobalOptions({
   timeoutSeconds: 30,
 });
 
-// ==========================================
-// CONFIGURAÃ‡Ã•ES DAS LOJAS
-// ==========================================
+function pastaImagemAtual(tipo) {
+  return obterPastaImagem(obterAmbiente(process.env), tipo);
+}
 
-const PASTAS_PRODUTOS = Object.freeze({
-  closet: "Lojas-Lolly/Closet/produtos",
-});
+function imagemDoAmbienteAtual(tipo, publicId) {
+  return imagemDoAmbiente(obterAmbiente(process.env), tipo, publicId);
+}
 
-const PASTAS_BANNERS = Object.freeze({
-  closet: "Lojas-Lolly/Closet/banners",
-});
-
-// ==========================================
-// PASTAS DAS IMAGENS DE CATEGORIAS
-// ==========================================
-
-const PASTAS_CATEGORIAS = Object.freeze({
-  closet: "Lojas-Lolly/Closet/categorias",
-});
-// ==========================================
-// FUNÃ‡ÃƒO AUXILIAR: VALIDAR ADMINISTRADOR
-// ==========================================
+function eReferenciaLegadaLocal(publicId) {
+  return obterAmbiente(process.env) === "local" &&
+    typeof publicId === "string" &&
+    publicId.startsWith(RAIZ_CLOUDINARY_LEGADA + "/produtos/") &&
+    imagemDoAmbiente("production", "produtos", publicId);
+}
 
 async function validarAdministrador(request, loja) {
   if (!request.auth) {
@@ -167,17 +162,26 @@ async function validarAdministrador(request, loja) {
 // ==========================================
 
 function configurarCloudinary() {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret =
-    process.env.FUNCTIONS_EMULATOR === "true"
-      ? process.env.CLOUDINARY_API_SECRET
-      : cloudinaryApiSecret.value();
+  const ambiente = obterAmbiente(process.env);
+  const producao = ambiente === "production";
+  const cloudName = obterCloudName(process.env, ambiente);
+  const apiKey = ambiente === "staging"
+    ? cloudinaryChaveHomologacao.value()
+    : producao ? process.env.CLOUDINARY_API_KEY : process.env.CLOUDINARY_TEST_API_KEY;
+
+  if (!ambiente || !cloudName || !apiKey) {
+    throw new HttpsError("failed-precondition", "Serviço de imagens indisponível neste ambiente.");
+  }
+
+  // Na homologa??o, o segredo pertence ao projeto de homologa??o.
+  const apiSecret = ambiente === "local"
+    ? process.env.CLOUDINARY_TEST_API_SECRET
+    : cloudinaryApiSecret.value();
 
   if (!cloudName || !apiKey || !apiSecret) {
     console.error("ConfiguraÃ§Ã£o do Cloudinary incompleta.");
 
-    throw new HttpsError("internal", "ServiÃ§o de imagens indisponÃ­vel.");
+    throw new HttpsError("internal", "Serviço de imagens indisponível.");
   }
 
   cloudinary.config({
@@ -210,7 +214,7 @@ exports.autorizarUploadProduto = onCall(
     const { cloudName, apiKey, apiSecret } = configurarCloudinary();
 
     // 3. Preparar upload
-    const pastaDestino = PASTAS_PRODUTOS[loja];
+    const pastaDestino = pastaImagemAtual("produtos");
 
     const timestamp = Math.floor(Date.now() / 1000);
     const publicId = crypto.randomUUID();
@@ -262,7 +266,7 @@ exports.autorizarUploadBanner = onCall(
     const { cloudName, apiKey, apiSecret } = configurarCloudinary();
 
     // Pasta especÃ­fica dos banners
-    const pastaDestino = PASTAS_BANNERS[loja];
+    const pastaDestino = pastaImagemAtual("banners");
 
     const timestamp = Math.floor(Date.now() / 1000);
     const publicId = crypto.randomUUID();
@@ -316,7 +320,7 @@ exports.autorizarUploadImagemCategoria = onCall(
 
     const { cloudName, apiKey, apiSecret } = configurarCloudinary();
 
-    const pastaDestino = PASTAS_CATEGORIAS[loja];
+    const pastaDestino = pastaImagemAtual("categorias");
     const timestamp = Math.floor(Date.now() / 1000);
     const publicId = crypto.randomUUID();
 
@@ -381,7 +385,7 @@ exports.salvarImagemCategoria = onCall(
       !imagem ||
       typeof imagem.url !== "string" ||
       typeof imagem.publicId !== "string" ||
-      !imagem.publicId.startsWith(PASTAS_CATEGORIAS.closet + "/")
+      !imagemDoAmbienteAtual("categorias", imagem.publicId)
     ) {
       throw new HttpsError("invalid-argument", "Imagem inválida.");
     }
@@ -499,7 +503,7 @@ exports.salvarBannerLoja = onCall(
         !imagem ||
         typeof imagem.url !== "string" ||
         typeof imagem.publicId !== "string" ||
-        !imagem.publicId.startsWith(PASTAS_BANNERS[loja] + "/")
+        !imagemDoAmbienteAtual("banners", imagem.publicId)
       ) {
         throw new HttpsError("invalid-argument", "Imagem invÃ¡lida.");
       }
@@ -624,7 +628,7 @@ exports.removerImagemCategoria = onCall(
       !categoriaId.trim() ||
       categoriaId.includes("/") ||
       typeof publicId !== "string" ||
-      !publicId.startsWith(PASTAS_CATEGORIAS.closet + "/")
+      !imagemDoAmbienteAtual("categorias", publicId)
     ) {
       throw new HttpsError("invalid-argument", "Dados da imagem inválidos.");
     }
@@ -689,7 +693,7 @@ exports.removerBannerLoja = onCall(
 
     if (
       typeof publicId !== "string" ||
-      !publicId.startsWith(PASTAS_BANNERS[loja] + "/")
+      !imagemDoAmbienteAtual("banners", publicId)
     ) {
       throw new HttpsError(
         "invalid-argument",
@@ -864,18 +868,16 @@ exports.atualizarImagensProduto = onCall(
       throw new HttpsError("invalid-argument", "Lista de imagens invÃ¡lida.");
     }
 
-    const { cloudName } = configurarCloudinary();
-
-    const pastaAutorizada = PASTAS_PRODUTOS[loja] + "/";
-
     const ids = new Set();
+    const imagensGerenciadas = [];
 
     for (const imagem of imagens) {
       if (
         !imagem ||
         typeof imagem.url !== "string" ||
         typeof imagem.publicId !== "string" ||
-        !imagem.publicId.startsWith(pastaAutorizada) ||
+        (!imagemDoAmbienteAtual("produtos", imagem.publicId) &&
+          !eReferenciaLegadaLocal(imagem.publicId)) ||
         !/^[a-zA-Z0-9/_-]+$/.test(imagem.publicId) ||
         ids.has(imagem.publicId)
       ) {
@@ -886,13 +888,18 @@ exports.atualizarImagensProduto = onCall(
       }
 
       ids.add(imagem.publicId);
+      if (!eReferenciaLegadaLocal(imagem.publicId)) imagensGerenciadas.push(imagem);
     }
 
     // --------------------------------------
     // 5. Verificar imagens no Cloudinary
     // --------------------------------------
 
-    for (const imagem of imagens) {
+    const cloudName = obterAmbiente(process.env) !== "local" || imagensGerenciadas.length > 0
+      ? configurarCloudinary().cloudName
+      : null;
+
+    for (const imagem of imagensGerenciadas) {
       let resultado;
 
       try {
@@ -1014,7 +1021,8 @@ exports.atualizarImagensProduto = onCall(
 
         if (
           typeof publicId !== "string" ||
-          !publicId.startsWith(pastaAutorizada) ||
+          (!imagemDoAmbienteAtual("produtos", publicId) &&
+            !eReferenciaLegadaLocal(publicId)) ||
           !/^[a-zA-Z0-9/_-]+$/.test(publicId)
         ) {
           throw new HttpsError(
@@ -1025,9 +1033,26 @@ exports.atualizarImagensProduto = onCall(
       }
 
       // 5. Consultar todos os controles antes das escritas
+      // A refer?ncia legada pode permanecer apenas no produto em que j? existe,
+      // com o mesmo ID e URL. Ela n?o participa do controle de arquivos.
+      const imagensParaSalvar = imagens.map((imagem) => {
+        if (!eReferenciaLegadaLocal(imagem.publicId)) return imagem;
+
+        const original = imagensAnteriores.find(
+          (anterior) => anterior.publicId === imagem.publicId && anterior.url === imagem.url,
+        );
+        if (!original) {
+          throw new HttpsError(
+            "invalid-argument",
+            "Uma refer?ncia legada s? pode ser mantida no produto original, sem alterar a URL.",
+          );
+        }
+        return original;
+      });
+
       const idsParaConsultar = new Set([
-        ...idsAnteriores,
-        ...imagens.map((imagem) => imagem.publicId),
+        ...idsAnteriores.filter((publicId) => !eReferenciaLegadaLocal(publicId)),
+        ...imagensGerenciadas.map((imagem) => imagem.publicId),
       ]);
 
       const controles = new Map();
@@ -1066,7 +1091,7 @@ exports.atualizarImagensProduto = onCall(
       }
 
       // 7. Registrar imagens mantidas e adicionadas
-      for (const imagem of imagens) {
+      for (const imagem of imagensGerenciadas) {
         const publicId = imagem.publicId;
         const controle = controles.get(publicId);
 
@@ -1084,6 +1109,7 @@ exports.atualizarImagensProduto = onCall(
       // 8. Bloquear imagens removidas
       for (const imagem of imagensRemovidas) {
         const publicId = imagem.publicId;
+        if (eReferenciaLegadaLocal(publicId)) continue;
         const controle = controles.get(publicId);
 
         if (controle.documento.exists) {
@@ -1115,7 +1141,7 @@ exports.atualizarImagensProduto = onCall(
         preco,
         status: status.trim(),
         descricao: descricao.trim(),
-        imagens,
+        imagens: imagensParaSalvar,
         cores,
         tamanhos,
         permitePersonalizacao,
@@ -1172,7 +1198,6 @@ exports.excluirProdutoSeguro = onCall(
 
     const referenciaProduto = db.collection("produtos").doc(produtoId);
 
-    const pastaAutorizada = PASTAS_PRODUTOS[loja] + "/";
 
     // 3. Excluir produto e reservar suas imagens em uma transaÃ§Ã£o
     const resultado = await db.runTransaction(async (transacao) => {
@@ -1201,7 +1226,8 @@ exports.excluirProdutoSeguro = onCall(
 
         if (
           typeof publicId !== "string" ||
-          !publicId.startsWith(pastaAutorizada) ||
+          (!imagemDoAmbienteAtual("produtos", publicId) &&
+            !eReferenciaLegadaLocal(publicId)) ||
           !/^[a-zA-Z0-9/_-]+$/.test(publicId) ||
           publicIds.has(publicId)
         ) {
@@ -1218,6 +1244,7 @@ exports.excluirProdutoSeguro = onCall(
       const controles = [];
 
       for (const publicId of publicIds) {
+        if (eReferenciaLegadaLocal(publicId)) continue;
         const referencia = referenciaControleImagem(publicId);
         const documentoControle = await transacao.get(referencia);
 
@@ -1333,12 +1360,12 @@ exports.processarExclusaoImagemPendente = onDocumentCreated(
 
       const dadosValidos =
         typeof loja === "string" &&
-        Object.hasOwn(PASTAS_PRODUTOS, loja) &&
+        loja === "closet" &&
         typeof produtoId === "string" &&
         produtoId.trim().length > 0 &&
         !produtoId.includes("/") &&
         typeof publicId === "string" &&
-        publicId.startsWith(PASTAS_PRODUTOS[loja] + "/") &&
+        imagemDoAmbienteAtual("produtos", publicId) &&
         /^[a-zA-Z0-9/_-]+$/.test(publicId);
 
       if (!dadosValidos) {
@@ -1377,7 +1404,7 @@ exports.processarExclusaoImagemPendente = onDocumentCreated(
     // Registros legados da Decor 3D exigem revisão manual e nunca são excluídos aqui.
     if (
       dados.loja !== "closet" ||
-      process.env.FUNCTIONS_EMULATOR === "true" ||
+      obterAmbiente(process.env) !== "production" ||
       process.env.CLOUDINARY_DELETE_ENABLED !== "true"
     ) {
       await referenciaExclusao.update({
@@ -1662,7 +1689,7 @@ exports.consultarExclusaoImagem = onCall(
 
     if (
       typeof publicId !== "string" ||
-      !publicId.startsWith(PASTAS_PRODUTOS[loja] + "/") ||
+      !imagemDoAmbienteAtual("produtos", publicId) ||
       !/^[a-zA-Z0-9/_-]+$/.test(publicId)
     ) {
       throw new HttpsError(
@@ -1897,7 +1924,6 @@ exports.cadastrarProdutoSeguro = onCall(
     }
 
     // 4. Validar identificadores das imagens
-    const pastaAutorizada = PASTAS_PRODUTOS[loja] + "/";
     const ids = new Set();
 
     for (const imagem of imagens) {
@@ -1905,7 +1931,7 @@ exports.cadastrarProdutoSeguro = onCall(
         !imagem ||
         typeof imagem.url !== "string" ||
         typeof imagem.publicId !== "string" ||
-        !imagem.publicId.startsWith(pastaAutorizada) ||
+        !imagemDoAmbienteAtual("produtos", imagem.publicId) ||
         !/^[a-zA-Z0-9/_-]+$/.test(imagem.publicId) ||
         ids.has(imagem.publicId)
       ) {

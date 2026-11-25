@@ -1,6 +1,7 @@
 
 import { functions } from "./firebase-config.js";
 import { httpsCallable } from "firebase/functions";
+import { autorizacaoImagemValida, urlImagemCloudinary } from "../cloudinary-ambiente.js";
 
 // Solicita autorização ao Firebase e envia uma imagem ao Cloudinary.
 export async function enviarImagemProduto(arquivo, loja) {
@@ -21,8 +22,12 @@ export async function enviarImagemProduto(arquivo, loja) {
   const resposta = await autorizarUpload({ loja });
   const autorizacao = resposta.data;
 
-  if (!autorizacao?.autorizado) {
-    throw new Error("Upload não autorizado.");
+  return enviarImagemAssinada(arquivo, autorizacao, "produtos");
+}
+
+export async function enviarImagemAssinada(arquivo, autorizacao, tipo) {
+  if (!autorizacaoImagemValida(autorizacao, tipo)) {
+    throw new Error("Upload n?o autorizado para este ambiente.");
   }
 
   const formulario = new FormData();
@@ -49,6 +54,19 @@ export async function enviarImagemProduto(arquivo, loja) {
     throw new Error(
       resultado.error?.message || "Erro ao enviar imagem ao Cloudinary."
     );
+  }
+
+  const idEsperado = autorizacao.folder + "/" + autorizacao.publicId;
+  // O modo din?mico trata a pasta da biblioteca sem distinguir mai?sculas;
+  // a compara??o do public_id e da URL continua exata.
+  const pastaArmazenada = typeof resultado.asset_folder === "string"
+    ? resultado.asset_folder.toLowerCase()
+    : resultado.folder;
+  if (pastaArmazenada != null && pastaArmazenada !== autorizacao.folder) {
+    throw new Error("Cloudinary retornou uma pasta diferente do destino assinado.");
+  }
+  if (resultado.public_id !== idEsperado || !urlImagemCloudinary(resultado.secure_url, tipo, idEsperado)) {
+    throw new Error("Cloudinary retornou um identificador ou URL fora do destino autorizado.");
   }
 
   return {

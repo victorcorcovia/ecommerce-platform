@@ -1,3 +1,4 @@
+import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 import { db } from "./firebase-config.js";
 import { doc, getDoc } from "firebase/firestore";
 
@@ -19,9 +20,10 @@ async function carregarBanner() {
       banner.style.backgroundColor = configuracao.cor;
     }
 
-    if (configuracao.tipo === "imagem" && configuracao.imagem?.url) {
+    const urlImagem = urlImagemCloudinary(configuracao.imagem?.url, "banners");
+    if (configuracao.tipo === "imagem" && urlImagem) {
       banner.style.backgroundImage =
-        `url("${configuracao.imagem.url}")`;
+        `url("${urlImagem}")`;
 
       banner.style.backgroundPosition = "center";
       banner.style.backgroundSize = "cover";

@@ -7,3 +7,11 @@
 Para publicar apenas Hosting, selecione --only hosting, --project e --config
 explicitamente. O hook predeploy verifica projeto, pasta e ambiente das paginas.
 Para Functions e regras do Firestore, use firebase.json e o projeto explicito.
+
+Configure CLOUDINARY_CLOUD_NAME com o nome publico da conta compartilhada
+em app/.env.staging e functions/.env.lolly-homologacao. O CLI le o dotenv
+das Functions antes de montar o pacote, que nao inclui esse arquivo.
+
+O Secret Manager de homologacao precisa de CLOUDINARY_STAGING_API_KEY e
+CLOUDINARY_API_SECRET do par aprovado para esse ambiente. Mantenha as
+credenciais fora do dotenv e do build do frontend.

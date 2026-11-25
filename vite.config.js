@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const appRoot = path.resolve(__dirname, "app");
-const { PROJETO_LOCAL } = require("./functions/isolamento-ambientes.cjs");
+const { PROJETO_LOCAL, RAIZ_CLOUDINARY_LEGADA, obterCloudName, obterRaizesImagens } = require("./functions/isolamento-ambientes.cjs");
 
 const paginas = ["admin", "closet"];
 const entradas = {};
@@ -44,13 +44,29 @@ module.exports = defineConfig(({ command, mode, isPreview }) => {
     throw new Error("Configura??o Firebase incompat?vel com o modo Vite.");
   }
 
+  const ambiente = local ? "local" : mode;
+  const cloudName = obterCloudName(env, ambiente);
+  if (mode === "staging" && !cloudName) {
+    throw new Error("Configure CLOUDINARY_CLOUD_NAME em app/.env.staging para o Hosting de homologacao.");
+  }
+  const raizesImagens = obterRaizesImagens(ambiente);
+  const imagensTeste = cloudName
+    ? raizesImagens.map((raiz) => " https://res.cloudinary.com/" + cloudName + "/image/upload/v1/" + raiz + "/").join("")
+    : "";
   const distRoot = path.resolve(__dirname, mode === "staging" ? "dist-staging" : "dist");
 
   return {
     root: appRoot,
+    define: {
+      __LOLLY_CLOUDINARY__: JSON.stringify({
+        cloudName, raizesImagens, raizLegada: RAIZ_CLOUDINARY_LEGADA,
+        producao: ambiente === "production",
+      }),
+    },
+
     plugins: [
       {
-        name: "lolly-marcador-hosting",
+        name: "lolly-isolamento-midia",
         transformIndexHtml: {
           order: "pre",
           handler() {
@@ -59,6 +75,16 @@ module.exports = defineConfig(({ command, mode, isPreview }) => {
               attrs: { name: "lolly-build-project", content: projeto },
               injectTo: "head",
             }] : [];
+            if (mode === "production") return tags;
+            tags.push({
+              tag: "meta",
+              attrs: {
+                "http-equiv": "Content-Security-Policy",
+                content: "img-src 'self' data: blob:" + imagensTeste +
+                  "; media-src 'self' blob:" + imagensTeste,
+              },
+              injectTo: "head-prepend",
+            });
             return tags;
           },
         },

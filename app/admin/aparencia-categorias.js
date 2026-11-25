@@ -1,3 +1,5 @@
+import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
+import { enviarImagemAssinada } from "./cloudinary-upload.js";
 import { db, functions } from "./firebase-config.js";
 import {
   collection,
@@ -51,9 +53,10 @@ function limparPreview() {
 }
 
 function mostrarImagem(url, imagemTemporaria = false) {
-  if (!url) return;
+  const urlVisivel = imagemTemporaria ? url : urlImagemCloudinary(url, "categorias");
+  if (!urlVisivel) return;
 
-  preview.src = url;
+  preview.src = urlVisivel;
   containerPreview.style.display = "inline-block";
 
   botaoRemoverPreview.style.display = "grid";
@@ -273,53 +276,21 @@ formulario.addEventListener("submit", async (evento) => {
     mostrarMensagem("Enviando fotografia...");
 
     const resposta = await autorizarUpload({ loja: "closet" });
-    const dados = resposta.data;
-
-    if (!dados.autorizado) {
-      throw new Error("Upload não autorizado.");
-    }
-
-    const corpo = new FormData();
-    corpo.append("file", arquivo);
-    corpo.append("api_key", dados.apiKey);
-    corpo.append("timestamp", String(dados.timestamp));
-    corpo.append("signature", dados.signature);
-    corpo.append("folder", dados.folder);
-    corpo.append("public_id", dados.publicId);
-    corpo.append("overwrite", "false");
-
-    const respostaUpload = await fetch(
-      `https://api.cloudinary.com/v1_1/${dados.cloudName}/image/upload`,
-      { method: "POST", body: corpo },
-    );
-
-    const resultadoUpload = await respostaUpload.json();
-
-    if (!respostaUpload.ok) {
-      throw new Error(
-        resultadoUpload.error?.message || "Falha no upload da imagem.",
-      );
-    }
+    const imagem = await enviarImagemAssinada(arquivo, resposta.data, "categorias");
 
     mostrarMensagem("Salvando configuração...");
 
     await salvarImagem({
       loja: "closet",
       categoriaId,
-      imagem: {
-        url: resultadoUpload.secure_url,
-        publicId: resultadoUpload.public_id,
-      },
+      imagem,
     });
 
     mostrarMensagem("Imagem salva com sucesso!");
     campoImagem.value = "";
     limparPreview();
-    imagensSalvas[categoriaId] = {
-      url: resultadoUpload.secure_url,
-      publicId: resultadoUpload.public_id,
-    };
-    mostrarImagem(resultadoUpload.secure_url);
+    imagensSalvas[categoriaId] = imagem;
+    mostrarImagem(imagem.url);
   } catch (erro) {
     console.error("Erro ao salvar imagem da categoria:", erro);
     mostrarMensagem("Erro ao salvar: " + (erro.message || "Tente novamente."));

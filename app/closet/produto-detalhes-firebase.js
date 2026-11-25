@@ -1,3 +1,4 @@
+import { IMAGEM_PRODUTO_INDISPONIVEL } from "../imagem-produto.js";
 import { buscarProdutoClosetPorId } from "./produtos-firebase.js";
 
 async function carregarDetalhesProduto() {
@@ -141,7 +142,7 @@ async function carregarDetalhesProduto() {
     const fotos =
       imagens.length > 0
         ? imagens
-        : ["https://placehold.co/600x750?text=Sem+Imagem"];
+        : [IMAGEM_PRODUTO_INDISPONIVEL];
 
     const galeriaMiniaturas = document.querySelector("#galeria-miniaturas");
     const botaoAnterior = document.querySelector("#foto-anterior");

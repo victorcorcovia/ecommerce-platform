@@ -1,3 +1,4 @@
+import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 ﻿import { db } from "./firebase-config.js";
 
 import {
@@ -9,6 +10,12 @@ import {
   where,
 } from "firebase/firestore";
 
+function imagensVisiveis(imagens) {
+  return Array.isArray(imagens)
+    ? imagens.map((url) => urlImagemCloudinary(url, "produtos")).filter(Boolean)
+    : [];
+}
+
 export async function buscarProdutosCloset() {
   const consulta = query(
     collection(db, "catalogoPublico"),
@@ -17,10 +24,10 @@ export async function buscarProdutosCloset() {
 
   const resultado = await getDocs(consulta);
 
-  return resultado.docs.map((documento) => ({
-    id: documento.id,
-    ...documento.data(),
-  }));
+  return resultado.docs.map((documento) => {
+    const dados = documento.data();
+    return { id: documento.id, ...dados, imagens: imagensVisiveis(dados.imagens) };
+  });
 }
 
 export async function buscarProdutoClosetPorId(id) {
@@ -45,5 +52,5 @@ export async function buscarProdutoClosetPorId(id) {
     return null;
   }
 
-  return produto;
+  return { ...produto, imagens: imagensVisiveis(produto.imagens) };
 }

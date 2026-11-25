@@ -1,3 +1,4 @@
+import { IMAGEM_PRODUTO_INDISPONIVEL } from "../imagem-produto.js";
 
 import { db } from "./firebase-config.js";
 import { buscarProdutoClosetPorId } from "./produtos-firebase.js";
@@ -18,7 +19,7 @@ function obterImagem(produto) {
     return primeiraImagem.url;
   }
 
-  return "https://placehold.co/350x450?text=Sem+Imagem";
+  return IMAGEM_PRODUTO_INDISPONIVEL;
 }
 
 function criarCardProduto(produto) {
