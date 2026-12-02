@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 // ==========================================
 // LOGIN - PAINEL ADMINISTRATIVO
 // ==========================================
@@ -55,7 +56,8 @@ if (formLogin) {
 
       console.error("Erro no login:", erro);
 
-      mensagemLogin.textContent = "E-mail ou senha incorretos.";
+      mensagemLogin.textContent = "";
+      notificar("erro", "E-mail ou senha incorretos.");
     }
   });
 }

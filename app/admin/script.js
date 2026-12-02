@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 import { IMAGEM_PRODUTO_INDISPONIVEL } from "../imagem-produto.js";
 import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 import {
@@ -259,7 +260,8 @@ if (cadastroProduto) {
     if (salvandoProduto) return;
 
     if (editandoFotosProduto) {
-      alert(
+      notificar(
+        "aviso",
         "Aguarde a conclusão da edição das fotografias antes de salvar o produto.",
       );
       return;
@@ -279,17 +281,18 @@ if (cadastroProduto) {
     // ======================================
 
     if (!loja || !nome || !categoriaId) {
-      alert("Preencha os campos obrigatórios.");
+      notificar("aviso", "Preencha os campos obrigatórios.");
       return;
     }
 
     if (!Number.isFinite(preco) || preco < 0) {
-      alert("Informe um preço válido.");
+      notificar("aviso", "Informe um preço válido.");
       return;
     }
 
     if (!produtoEmEdicao && (!Number.isSafeInteger(estoque) || estoque < 0)) {
-      alert(
+      notificar(
+        "aviso",
         "O estoque inicial deve ser um número inteiro igual ou maior que zero.",
       );
       return;
@@ -297,12 +300,12 @@ if (cadastroProduto) {
 
     for (const arquivo of imagensSelecionadas) {
       if (!arquivo.type.startsWith("image/")) {
-        alert(`O arquivo "${arquivo.name}" não é uma imagem válida.`);
+        notificar("aviso", `O arquivo "${arquivo.name}" não é uma imagem válida.`);
         return;
       }
 
       if (arquivo.size > 10 * 1024 * 1024) {
-        alert(`A imagem "${arquivo.name}" ultrapassa o limite de 10 MB.`);
+        notificar("aviso", `A imagem "${arquivo.name}" ultrapassa o limite de 10 MB.`);
         return;
       }
     }
@@ -322,6 +325,7 @@ if (cadastroProduto) {
       botaoSalvar.textContent = "Salvando produto...";
     }
 
+    let etapa = "dados";
     try {
       const idProdutoEmEdicao = produtoEmEdicao;
 
@@ -375,6 +379,7 @@ if (cadastroProduto) {
           botaoSalvar.textContent = `Enviando foto ${novasImagens.length + 1}/${imagensSelecionadas.length}...`;
         }
 
+        etapa = "imagem";
         const imagem = await enviarImagemProduto(arquivo, loja);
 
         novasImagens.push({
@@ -383,6 +388,7 @@ if (cadastroProduto) {
         });
       }
 
+      etapa = "dados";
       dadosProduto.imagens = [...imagensExistentes, ...novasImagens];
 
       // ======================================
@@ -410,7 +416,7 @@ if (cadastroProduto) {
 
         produtoEmEdicao = null;
 
-        alert("Produto atualizado com sucesso!");
+        notificar("sucesso", "Produto atualizado com sucesso!");
       } else {
         // ====================================
         // CADASTRAR PRODUTO
@@ -418,7 +424,7 @@ if (cadastroProduto) {
 
         await cadastrarProduto(dadosProduto);
 
-        alert("Produto cadastrado com sucesso!");
+        notificar("sucesso", "Produto cadastrado com sucesso!");
       }
 
       // ======================================
@@ -465,7 +471,17 @@ if (cadastroProduto) {
       console.error("Código Firebase:", erro?.code);
       console.error("Mensagem Firebase:", erro?.message);
 
-      alert("Não foi possível salvar o produto.");
+      if (botaoSalvar) botaoSalvar.textContent = textoOriginalBotao;
+
+      const servicoIndisponivel = erro?.code === "functions/failed-precondition"
+        && erro.message?.startsWith("Serviço de imagens indisponível");
+      if (servicoIndisponivel) {
+        notificar("erro", "O serviço de imagens está indisponível. Tente novamente quando o serviço estiver disponível.");
+      } else if (etapa === "imagem") {
+        notificar("erro", "Não foi possível enviar a imagem. Nenhuma alteração do produto foi salva.");
+      } else {
+        notificar("erro", "Não foi possível salvar o produto. Confira os dados e tente novamente.");
+      }
     } finally {
       salvandoProduto = false;
 
@@ -579,7 +595,7 @@ if (btnAdicionarCorProduto) {
     );
 
     if (corExistente) {
-      alert("Esta cor já foi adicionada ao produto.");
+      notificar("aviso", "Esta cor já foi adicionada ao produto.");
       return;
     }
 
@@ -764,7 +780,7 @@ if (tabelaProdutos) {
       } catch (erro) {
         console.error("Erro ao excluir produto:", erro);
 
-        alert("Não foi possível excluir o produto.");
+        notificar("erro", "Não foi possível excluir o produto.");
       }
     }
   });
@@ -882,7 +898,7 @@ if (cadastroCategoria) {
     const nome = nomeCategoria.value.trim();
 
     if (!loja || !nome) {
-      alert("Preencha os campos obrigatórios.");
+      notificar("aviso", "Preencha os campos obrigatórios.");
       return;
     }
 
@@ -903,7 +919,7 @@ if (cadastroCategoria) {
     } catch (erro) {
       console.error("Erro ao salvar categoria:", erro);
 
-      alert("Não foi possível salvar a categoria.");
+      notificar("erro", "Não foi possível salvar a categoria.");
     }
   });
 }
@@ -961,7 +977,8 @@ if (tabelaCategorias) {
       );
 
       if (produtosDaCategoria.length > 0) {
-        alert(
+        notificar(
+          "aviso",
           `Esta categoria possui ${produtosDaCategoria.length} produto(s). Altere a categoria desses produtos antes de excluí-la.`,
         );
 
@@ -979,11 +996,11 @@ if (tabelaCategorias) {
 
         await carregarCategorias();
 
-        alert("Categoria excluída com sucesso!");
+        notificar("sucesso", "Categoria excluída com sucesso!");
       } catch (erro) {
         console.error("Erro ao excluir categoria:", erro);
 
-        alert("Não foi possível excluir a categoria.");
+        notificar("erro", "Não foi possível excluir a categoria.");
       }
     }
   });
@@ -1161,12 +1178,12 @@ if (fotosProduto) {
       }
       for (const arquivo of arquivos) {
         if (!arquivo.type.startsWith("image/")) {
-          alert(`O arquivo "${arquivo.name}" não é uma imagem válida.`);
+          notificar("aviso", `O arquivo "${arquivo.name}" não é uma imagem válida.`);
           continue;
         }
 
         if (arquivo.size > 10 * 1024 * 1024) {
-          alert(`A imagem "${arquivo.name}" ultrapassa 10 MB.`);
+          notificar("aviso", `A imagem "${arquivo.name}" ultrapassa 10 MB.`);
           continue;
         }
 
@@ -1190,7 +1207,7 @@ if (fotosProduto) {
       atualizarPreviewFotos();
     } catch (erro) {
       console.error("Erro ao editar fotografias:", erro);
-      alert("Não foi possível editar uma das fotografias.");
+      notificar("erro", "Não foi possível editar uma das fotografias.");
 
       // Preservar todas as fotografias editadas até o momento
       fotosEditadasProduto = Array.from(transferencia.files);

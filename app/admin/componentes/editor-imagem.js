@@ -1,3 +1,4 @@
+import { notificar } from "./notificacoes.js";
 import Cropper from "cropperjs";
 import "cropperjs/dist/cropper.css";
 import "./editor-imagem.css";
@@ -118,7 +119,7 @@ export function abrirEditorImagem(arquivo, opcoes = {}) {
         finalizar(recortado);
       } catch (erro) {
         console.error("Erro no recorte:", erro);
-        alert("Não foi possível recortar a fotografia.");
+        notificar("erro", "Não foi possível recortar a fotografia.");
         confirmar.disabled = false;
       }
     });
@@ -157,7 +158,7 @@ export function abrirEditorImagem(arquivo, opcoes = {}) {
       "error",
       () => {
         finalizar(null);
-        alert("Não foi possível abrir a fotografia.");
+        notificar("erro", "Não foi possível abrir a fotografia.");
       },
       { once: true },
     );

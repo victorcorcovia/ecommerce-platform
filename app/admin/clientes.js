@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 import { db } from "./firebase-config.js";
 
 import {
@@ -490,7 +491,7 @@ function renderizarHistoricoCliente(cliente) {
 
 function abrirFormularioEdicao() {
   if (!clienteSelecionado?.cadastrado) {
-    alert("Este cliente ainda não possui cadastro no Firestore.");
+    notificar("aviso", "Este cliente ainda não possui cadastro no Firestore.");
     return;
   }
 
@@ -579,7 +580,7 @@ $("formEditarCliente")?.addEventListener("submit", async (evento) => {
   const cliente = clienteSelecionado;
 
   if (!cliente?.cadastrado || !cliente.clienteId) {
-    alert("Selecione um cliente cadastrado.");
+    notificar("aviso", "Selecione um cliente cadastrado.");
     return;
   }
 
@@ -591,12 +592,12 @@ $("formEditarCliente")?.addEventListener("submit", async (evento) => {
   const telefoneNormalizado = normalizarTelefone(telefone);
 
   if (!nome) {
-    alert("Informe o nome do cliente.");
+    notificar("aviso", "Informe o nome do cliente.");
     return;
   }
 
   if (email && !$("editarClienteEmail").checkValidity()) {
-    alert("Informe um e-mail válido.");
+    notificar("aviso", "Informe um e-mail válido.");
     return;
   }
 
@@ -604,7 +605,7 @@ $("formEditarCliente")?.addEventListener("submit", async (evento) => {
     telefoneNormalizado &&
     (telefoneNormalizado.length < 10 || telefoneNormalizado.length > 13)
   ) {
-    alert("Informe um telefone válido.");
+    notificar("aviso", "Informe um telefone válido.");
     return;
   }
 
@@ -655,14 +656,12 @@ $("formEditarCliente")?.addEventListener("submit", async (evento) => {
       fecharFormularioEdicao();
     }
 
-    alert("Cliente atualizado com sucesso!");
+    notificar("sucesso", "Cliente atualizado com sucesso!");
   } catch (erro) {
     console.error("Erro ao atualizar cliente:", erro);
 
-    escrever(
-      "mensagemEdicaoCliente",
-      erro.message || "Não foi possível atualizar o cliente.",
-    );
+    escrever("mensagemEdicaoCliente", "");
+    notificar("erro", erro.message || "Não foi possível atualizar o cliente.");
   } finally {
     salvandoCliente = false;
     botaoSalvar.disabled = false;

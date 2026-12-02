@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 import { db } from "./firebase-config.js";
 import { getAuth } from "firebase/auth";
 
@@ -405,7 +406,7 @@ function abrirDetalhesPedido(pedido) {
   if (pedido?.loja !== "closet") return;
   if (!detalhesPedido) {
     console.error('Não foi encontrado id="detalhesPedido" no pedidos.html.');
-    alert("A seção de detalhes do pedido não foi encontrada no HTML.");
+    notificar("erro", "A seção de detalhes do pedido não foi encontrada no HTML.");
     return;
   }
 
@@ -606,7 +607,7 @@ btnReintegrarEstoque?.addEventListener("click", async () => {
     pedido.estoqueBaixado !== true ||
     pedido.estoqueDevolvido === true
   ) {
-    alert("Este pedido não possui estoque pendente de reintegração.");
+    notificar("aviso", "Este pedido não possui estoque pendente de reintegração.");
     return;
   }
 
@@ -688,10 +689,10 @@ btnReintegrarEstoque?.addEventListener("click", async () => {
       }
     }
 
-    alert("Produtos reintegrados ao estoque com sucesso!");
+    notificar("sucesso", "Produtos reintegrados ao estoque com sucesso!");
   } catch (erro) {
     console.error("Erro ao reintegrar estoque:", erro);
-    alert(erro.message || "Não foi possível reintegrar o estoque.");
+    notificar("erro", erro.message || "Não foi possível reintegrar o estoque.");
   } finally {
     btnReintegrarEstoque.disabled = false;
   }
@@ -712,7 +713,7 @@ alterarStatusPedido?.addEventListener("change", async () => {
   if (novoStatus === statusAnterior) return;
 
   if (statusAnterior === "cancelado") {
-    alert("Um pedido cancelado não pode ser reativado.");
+    notificar("aviso", "Um pedido cancelado não pode ser reativado.");
     alterarStatusPedido.value = statusAnterior;
     return;
   }
@@ -872,7 +873,7 @@ alterarStatusPedido?.addEventListener("change", async () => {
       escrever("detalhePagamento", atualizado.statusPagamento || "—");
     }
 
-    alert("Status do pedido atualizado com sucesso!");
+    notificar("sucesso", "Status do pedido atualizado com sucesso!");
   } catch (erro) {
     console.error("Erro ao atualizar pedido:", erro);
 
@@ -880,7 +881,7 @@ alterarStatusPedido?.addEventListener("change", async () => {
       alterarStatusPedido.value = statusAnterior;
     }
 
-    alert(erro.message || "Não foi possível atualizar o pedido.");
+    notificar("erro", erro.message || "Não foi possível atualizar o pedido.");
   } finally {
     if (pedidoSelecionado?.id === idPedido) {
       alterarStatusPedido.disabled = pedidoSelecionado.status === "cancelado";
@@ -1033,12 +1034,12 @@ btnAdicionarItemPedido?.addEventListener("click", () => {
   const quantidade = Number(pedidoQuantidade?.value);
 
   if (!produto) {
-    alert("Selecione um produto.");
+    notificar("aviso", "Selecione um produto.");
     return;
   }
 
   if (!Number.isInteger(quantidade) || quantidade <= 0) {
-    alert("Informe uma quantidade válida.");
+    notificar("aviso", "Informe uma quantidade válida.");
     return;
   }
 
@@ -1051,7 +1052,7 @@ btnAdicionarItemPedido?.addEventListener("click", () => {
   const quantidadeAtual = itemExistente?.quantidade || 0;
 
   if (quantidadeAtual + quantidade > estoqueDisponivel) {
-    alert("Quantidade superior ao estoque disponível.");
+    notificar("aviso", "Quantidade superior ao estoque disponível.");
     return;
   }
 
@@ -1098,27 +1099,27 @@ $("cadastroPedido")?.addEventListener("submit", async (evento) => {
   // ==========================================
 
   if (!clienteNome) {
-    alert("Informe o nome do cliente.");
+    notificar("aviso", "Informe o nome do cliente.");
     return;
   }
 
   if (!origem || !formaPagamento) {
-    alert("Informe a origem da venda e a forma de pagamento.");
+    notificar("aviso", "Informe a origem da venda e a forma de pagamento.");
     return;
   }
 
   if (!["aguardando_pagamento", "pago"].includes(status)) {
-    alert("Selecione um status válido.");
+    notificar("aviso", "Selecione um status válido.");
     return;
   }
 
   if (!Number.isFinite(frete) || frete < 0) {
-    alert("Informe um valor de frete válido.");
+    notificar("aviso", "Informe um valor de frete válido.");
     return;
   }
 
   if (itensPedidoManual.length === 0) {
-    alert("Adicione pelo menos um produto ao pedido.");
+    notificar("aviso", "Adicione pelo menos um produto ao pedido.");
     return;
   }
 
@@ -1132,14 +1133,14 @@ $("cadastroPedido")?.addEventListener("submit", async (evento) => {
       (item) => !Number.isInteger(item.quantidade) || item.quantidade <= 0,
     )
   ) {
-    alert("Há quantidades inválidas no pedido.");
+    notificar("aviso", "Há quantidades inválidas no pedido.");
     return;
   }
 
   const ids = itensSelecionados.map((item) => item.produtoId);
 
   if (new Set(ids).size !== ids.length) {
-    alert("Existem produtos duplicados no pedido.");
+    notificar("aviso", "Existem produtos duplicados no pedido.");
     return;
   }
 
@@ -1411,7 +1412,7 @@ $("cadastroPedido")?.addEventListener("submit", async (evento) => {
     // 9. FINALIZAÇÃO
     // ==========================================
 
-    alert(`Pedido ${numeroPedido} cadastrado com sucesso!`);
+    notificar("sucesso", `Pedido ${numeroPedido} cadastrado com sucesso!`);
 
     $("cadastroPedido").reset();
 
@@ -1431,7 +1432,7 @@ $("cadastroPedido")?.addEventListener("submit", async (evento) => {
   } catch (erro) {
     console.error("Erro ao salvar pedido:", erro);
 
-    alert(erro.message || "Não foi possível salvar o pedido.");
+    notificar("erro", erro.message || "Não foi possível salvar o pedido.");
   } finally {
     botaoSalvar.disabled = false;
     botaoSalvar.textContent = "Salvar pedido";

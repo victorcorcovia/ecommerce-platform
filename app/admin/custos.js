@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 import { db } from "./firebase-config.js";
 
 import {
@@ -69,14 +70,14 @@ formCusto.addEventListener("submit", async (event) => {
     if (custoEmEdicao) {
       await updateDoc(doc(db, "custos", custoEmEdicao), dadosCusto);
 
-      alert("Custo atualizado com sucesso!");
+      notificar("sucesso", "Custo atualizado com sucesso!");
     } else {
       await addDoc(collection(db, "custos"), {
         ...dadosCusto,
         criadoEm: serverTimestamp(),
       });
 
-      alert("Custo cadastrado com sucesso!");
+      notificar("sucesso", "Custo cadastrado com sucesso!");
     }
 
     custoEmEdicao = null;
@@ -88,7 +89,7 @@ formCusto.addEventListener("submit", async (event) => {
   } catch (erro) {
     console.error("Erro ao salvar custo:", erro);
 
-    alert("Não foi possível salvar o custo.");
+    notificar("erro", "Não foi possível salvar o custo.");
   }
 });
 
@@ -317,7 +318,7 @@ async function excluirCusto(id) {
   } catch (erro) {
     console.error("Erro ao excluir custo:", erro);
 
-    alert("Não foi possível excluir o custo.");
+    notificar("erro", "Não foi possível excluir o custo.");
   }
 }
 

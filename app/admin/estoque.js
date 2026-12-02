@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 import { db } from "./firebase-config.js";
 
 import {
@@ -182,7 +183,7 @@ formMovimentacao.addEventListener("submit", async (evento) => {
     quantidade <= 0 ||
     !["entrada", "saida"].includes(tipo)
   ) {
-    alert("Informe um tipo e uma quantidade válidos.");
+    notificar("aviso", "Informe um tipo e uma quantidade válidos.");
     return;
   }
 
@@ -254,7 +255,7 @@ formMovimentacao.addEventListener("submit", async (evento) => {
       });
     });
 
-    alert("Estoque atualizado com sucesso!");
+    notificar("sucesso", "Estoque atualizado com sucesso!");
 
     produtoSelecionado = null;
     formMovimentacao.reset();
@@ -266,7 +267,7 @@ formMovimentacao.addEventListener("submit", async (evento) => {
   } catch (erro) {
     console.error("Erro ao atualizar estoque:", erro);
 
-    alert(erro.message || "Não foi possível atualizar o estoque.");
+    notificar("erro", erro.message || "Não foi possível atualizar o estoque.");
 
   } finally {
     if (botaoSalvar) botaoSalvar.disabled = false;

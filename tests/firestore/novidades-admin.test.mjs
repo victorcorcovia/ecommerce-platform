@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createContext, SourceTextModule, SyntheticModule } from "node:vm";
@@ -23,11 +23,11 @@ test("seletor usa publicacoes da Closet, avisa sobre destaque antigo e atualiza 
   let publicado = true;
   const registro = (id, data) => ({ id, data: () => data });
   const context = createContext({
-    alert: (msg) => avisos.push(msg),
     document: { getElementById: (id) => elementos.get(id), createElement: criar },
     console: { error() {} },
   });
   const mocks = {
+    "./componentes/notificacoes.js": { notificar: (_, msg) => avisos.push(msg) },
     "../imagem-produto.js": { IMAGEM_PRODUTO_INDISPONIVEL: "placeholder.png" },
     "../cloudinary-ambiente.js": { urlImagemCloudinary: (url) => url || "" },
     "./firebase-config.js": { db: {}, functions: {} },

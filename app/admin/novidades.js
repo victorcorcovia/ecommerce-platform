@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 import { IMAGEM_PRODUTO_INDISPONIVEL } from "../imagem-produto.js";
 import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 import { db } from "./firebase-config.js";
@@ -125,7 +126,7 @@ async function carregarProdutosNovidades() {
 
         if (selecionados.length > 3) {
           checkbox.checked = false;
-          alert("Você pode selecionar no máximo 3 produtos.");
+          notificar("aviso", "Você pode selecionar no máximo 3 produtos.");
         }
       });
 
@@ -151,7 +152,7 @@ botaoSalvarNovidades.addEventListener("click", async () => {
   ).map((checkbox) => checkbox.value);
 
   if (produtosIds.length > 3) {
-    alert("Selecione no máximo 3 produtos.");
+    notificar("aviso", "Selecione no máximo 3 produtos.");
     return;
   }
 
@@ -167,14 +168,14 @@ botaoSalvarNovidades.addEventListener("click", async () => {
       throw new Error("O salvamento não foi confirmado.");
     }
 
-    alert("Novidades salvas com sucesso!");
+    notificar("sucesso", "Novidades salvas com sucesso!");
   } catch (erro) {
     console.error("Erro ao salvar Novidades:", erro);
     if (erro?.code === "functions/failed-precondition") {
       await carregarProdutosNovidades();
-      alert("A seleção mudou. Confira os produtos publicados e selecione novamente.");
+      notificar("aviso", "A seleção mudou. Confira os produtos publicados e selecione novamente.");
     } else {
-      alert("Não foi possível salvar as Novidades: " + erro.message);
+      notificar("erro", "Não foi possível salvar as Novidades: " + erro.message);
     }
   } finally {
     if (carregamentoConcluido) {

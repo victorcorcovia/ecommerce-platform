@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 import { enviarImagemAssinada } from "./cloudinary-upload.js";
 import { db, functions } from "./firebase-config.js";
@@ -76,7 +77,8 @@ botaoRemoverPreview.addEventListener("click", async () => {
       mostrarImagem(imagemSalva);
     }
 
-    mostrarMensagem("Seleção de imagem cancelada.");
+    mostrarMensagem("");
+    notificar("informacao", "Seleção de imagem cancelada.");
     return;
   }
 
@@ -108,10 +110,12 @@ botaoRemoverPreview.addEventListener("click", async () => {
     campoImagem.value = "";
     limparPreview();
 
-    mostrarMensagem("Imagem removida com sucesso!");
+    mostrarMensagem("");
+    notificar("sucesso", "Imagem removida com sucesso!");
   } catch (erro) {
     console.error("Erro ao remover imagem:", erro);
-    mostrarMensagem("Não foi possível remover a imagem: " + erro.message);
+    mostrarMensagem("");
+    notificar("erro", "Não foi possível remover a imagem: " + erro.message);
   } finally {
     botaoRemoverPreview.disabled = false;
     botaoSalvar.disabled = false;
@@ -125,7 +129,8 @@ function atualizarPreviewCategoria() {
 
   if (arquivo) {
     if (!FORMATOS.includes(arquivo.type) || arquivo.size > MAXIMO_BYTES) {
-      mostrarMensagem("Selecione JPG, PNG ou WebP de até 5 MB.");
+      mostrarMensagem("");
+      notificar("aviso", "Selecione JPG, PNG ou WebP de até 5 MB.");
       campoImagem.value = "";
       return;
     }
@@ -227,7 +232,8 @@ campoImagem.addEventListener("change", async () => {
     if (recortado.size > MAXIMO_BYTES) {
       campoImagem.value = "";
       atualizarPreviewCategoria();
-      mostrarMensagem("A imagem recortada ultrapassou 5 MB.");
+      mostrarMensagem("");
+      notificar("aviso", "A imagem recortada ultrapassou 5 MB.");
       return;
     }
 
@@ -240,7 +246,8 @@ campoImagem.addEventListener("change", async () => {
     console.error("Erro ao abrir editor:", erro);
     campoImagem.value = "";
     atualizarPreviewCategoria();
-    mostrarMensagem("Não foi possível editar a fotografia.");
+    mostrarMensagem("");
+    notificar("erro", "Não foi possível editar a fotografia.");
   }
 });
 
@@ -254,17 +261,20 @@ formulario.addEventListener("submit", async (evento) => {
   const arquivo = campoImagem.files[0];
 
   if (!categoriaId) {
-    mostrarMensagem("Selecione uma categoria da Closet.");
+    mostrarMensagem("");
+    notificar("aviso", "Selecione uma categoria da Closet.");
     return;
   }
 
   if (!arquivo) {
-    mostrarMensagem("Selecione uma fotografia para salvar.");
+    mostrarMensagem("");
+    notificar("aviso", "Selecione uma fotografia para salvar.");
     return;
   }
 
   if (!FORMATOS.includes(arquivo.type) || arquivo.size > MAXIMO_BYTES) {
-    mostrarMensagem("Selecione JPG, PNG ou WebP de até 5 MB.");
+    mostrarMensagem("");
+    notificar("aviso", "Selecione JPG, PNG ou WebP de até 5 MB.");
     return;
   }
 
@@ -286,14 +296,16 @@ formulario.addEventListener("submit", async (evento) => {
       imagem,
     });
 
-    mostrarMensagem("Imagem salva com sucesso!");
+    mostrarMensagem("");
+    notificar("sucesso", "Imagem salva com sucesso!");
     campoImagem.value = "";
     limparPreview();
     imagensSalvas[categoriaId] = imagem;
     mostrarImagem(imagem.url);
   } catch (erro) {
     console.error("Erro ao salvar imagem da categoria:", erro);
-    mostrarMensagem("Erro ao salvar: " + (erro.message || "Tente novamente."));
+    mostrarMensagem("");
+    notificar("erro", "Erro ao salvar: " + (erro.message || "Tente novamente."));
   } finally {
     salvando = false;
     botaoSalvar.disabled = false;

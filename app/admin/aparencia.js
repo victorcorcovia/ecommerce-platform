@@ -1,3 +1,4 @@
+import { notificar } from "./componentes/notificacoes.js";
 import { urlImagemCloudinary } from "../cloudinary-ambiente.js";
 import { enviarImagemAssinada } from "./cloudinary-upload.js";
 import { db, functions } from "./firebase-config.js";
@@ -81,7 +82,7 @@ bannerPrincipal.addEventListener("change", async () => {
   }
 
   if (arquivo.size > TAMANHO_MAXIMO_BANNER) {
-    alert("A imagem deve ter no máximo 5 MB.");
+    notificar("aviso", "A imagem deve ter no máximo 5 MB.");
     bannerPrincipal.value = "";
     mostrarPreviewBanner(imagemBannerSalva?.url);
     return;
@@ -90,7 +91,7 @@ bannerPrincipal.addEventListener("change", async () => {
   const formatosPermitidos = ["image/jpeg", "image/png", "image/webp"];
 
   if (!formatosPermitidos.includes(arquivo.type)) {
-    alert("Selecione uma imagem JPG, PNG ou WebP.");
+    notificar("aviso", "Selecione uma imagem JPG, PNG ou WebP.");
     bannerPrincipal.value = "";
     mostrarPreviewBanner(imagemBannerSalva?.url);
     return;
@@ -117,7 +118,7 @@ bannerPrincipal.addEventListener("change", async () => {
     }
 
     if (recortado.size > TAMANHO_MAXIMO_BANNER) {
-      alert("A imagem recortada ultrapassou 5 MB.");
+      notificar("aviso", "A imagem recortada ultrapassou 5 MB.");
       bannerPrincipal.value = "";
       mostrarPreviewBanner(imagemBannerSalva?.url);
       return;
@@ -135,7 +136,7 @@ bannerPrincipal.addEventListener("change", async () => {
     bannerPrincipal.value = "";
     mostrarPreviewBanner(imagemBannerSalva?.url);
 
-    alert("Não foi possível editar a imagem do banner.");
+    notificar("erro", "Não foi possível editar a imagem do banner.");
   } finally {
     editandoBanner = false;
   }
@@ -178,10 +179,10 @@ removerPreviewBanner.addEventListener("click", async () => {
     // Atualizar a tela com os dados salvos no Firebase.
     await carregarAparenciaLoja();
 
-    alert("Banner removido com sucesso!");
+    notificar("sucesso", "Banner removido com sucesso!");
   } catch (erro) {
     console.error("Erro ao remover banner:", erro);
-    alert("Não foi possível remover o banner: " + erro.message);
+    notificar("erro", "Não foi possível remover o banner: " + erro.message);
   } finally {
     removerPreviewBanner.disabled = false;
     if (botaoSalvar) botaoSalvar.disabled = false;
@@ -250,7 +251,7 @@ formAparencia.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   if (editandoBanner) {
-    alert("Conclua ou cancele o recorte antes de salvar o banner.");
+    notificar("aviso", "Conclua ou cancele o recorte antes de salvar o banner.");
     return;
   }
 
@@ -260,7 +261,7 @@ formAparencia.addEventListener("submit", async (event) => {
   )?.value;
 
   if (!["cor", "imagem"].includes(tipo)) {
-    alert("Selecione o tipo de banner.");
+    notificar("aviso", "Selecione o tipo de banner.");
     return;
   }
 
@@ -280,7 +281,7 @@ formAparencia.addEventListener("submit", async (event) => {
 
       if (!arquivo) {
         if (!imagemBannerSalva?.url) {
-          alert("Selecione uma imagem para o banner.");
+          notificar("aviso", "Selecione uma imagem para o banner.");
           return;
         }
 
@@ -290,18 +291,18 @@ formAparencia.addEventListener("submit", async (event) => {
           imagem: imagemBannerSalva,
         });
 
-        alert("Banner salvo com sucesso!");
+        notificar("sucesso", "Banner salvo com sucesso!");
         await carregarAparenciaLoja();
         return;
       }
 
       if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) {
-        alert("Selecione uma imagem JPG, PNG ou WebP.");
+        notificar("aviso", "Selecione uma imagem JPG, PNG ou WebP.");
         return;
       }
 
       if (arquivo.size > TAMANHO_MAXIMO_BANNER) {
-        alert("A imagem deve ter no máximo 5 MB.");
+        notificar("aviso", "A imagem deve ter no máximo 5 MB.");
         return;
       }
 
@@ -314,11 +315,11 @@ formAparencia.addEventListener("submit", async (event) => {
       });
     }
 
-    alert("Banner salvo com sucesso!");
+    notificar("sucesso", "Banner salvo com sucesso!");
     await carregarAparenciaLoja();
   } catch (erro) {
     console.error("Erro ao salvar banner:", erro);
-    alert("Não foi possível salvar o banner: " + erro.message);
+    notificar("erro", "Não foi possível salvar o banner: " + erro.message);
   } finally {
     if (botaoSalvar) botaoSalvar.disabled = false;
   }
