@@ -10,7 +10,11 @@
   </head>
 
   <body>
-    <div class="admin-container">
+    <div class="admin-acesso">
+      <p id="estadoAcessoAdmin" role="status">Verificando acesso…</p>
+      <button id="tentarAcessoAdmin" type="button" hidden>Tentar novamente</button>
+    </div>
+    <div class="admin-container" hidden inert>
       <!-- MENU LATERAL -->
       <aside class="sidebar">
         <div class="logo">
@@ -224,8 +228,10 @@
       </main>
     </div>
 
-    <script type="module" src="./dashboard.js"></script>
-    <script type="module" src="./auth-guard.js"></script>
+    <script type="module">
+      import { protegerPaginaAdmin } from "./auth-guard.js";
+      protegerPaginaAdmin(() => import("./dashboard.js"));
+    </script>
     <script type="module" src="./tema.js"></script>
     <script src="./cabecalho-mobile.js"></script>
   </body>

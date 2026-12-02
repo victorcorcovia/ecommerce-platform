@@ -4,10 +4,7 @@
 
 import { auth } from "./firebase-config.js";
 
-import {
-  signInWithEmailAndPassword,
-  onAuthStateChanged
-} from "firebase/auth";
+import { signInWithEmailAndPassword } from "firebase/auth";
 
 
 // ==========================================
@@ -23,12 +20,15 @@ const mensagemLogin = document.getElementById("mensagemLogin");
 // USUÁRIO JÁ ESTÁ LOGADO?
 // ==========================================
 
-onAuthStateChanged(auth, (usuario) => {
-  if (usuario) {
-    window.location.replace("./dashboard.html");
-  }
-});
-
+const acessoNegado = new URLSearchParams(window.location.search).get("acesso") === "negado";
+const abrirPainel = () => window.location.replace("./dashboard.html");
+if (acessoNegado) {
+  mensagemLogin.textContent = "Esta conta não tem acesso administrativo à Closet.";
+} else {
+  auth.authStateReady().then(() => {
+    if (auth.currentUser) abrirPainel();
+  });
+}
 
 // ==========================================
 // REALIZAR LOGIN
@@ -50,16 +50,12 @@ if (formLogin) {
         email,
         senha
       );
-
-      // Login realizado
-      window.location.href = "./dashboard.html";
-
+      abrirPainel();
     } catch (erro) {
 
       console.error("Erro no login:", erro);
 
-      mensagemLogin.textContent =
-        "E-mail ou senha incorretos.";
+      mensagemLogin.textContent = "E-mail ou senha incorretos.";
     }
   });
 }

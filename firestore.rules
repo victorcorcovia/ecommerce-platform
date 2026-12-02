@@ -18,14 +18,13 @@ service cloud.firestore {
       ).data;
     }
 
-    function usuarioAtivo() {
-      return estaAutenticado()
-        && dadosUsuario().ativo == true;
-    }
-
     function temAcessoLoja(loja) {
-      return usuarioAtivo()
-        && dadosUsuario().lojas[loja] == true;
+      return estaAutenticado()
+        && loja == "closet"
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && dadosUsuario().ativo == true
+        && dadosUsuario().funcao == "administrador"
+        && dadosUsuario().lojas["closet"] == true;
     }
 
     // ==========================================
@@ -263,11 +262,11 @@ match /controleImagensProdutos/{imagemId} {
     match /clientes/{clienteId} {
 
       // Consulta de clientes.
-      allow read: if usuarioAtivo();
+      allow read: if temAcessoLoja("closet");
 
       // Cadastro de clientes.
       allow create: if
-        usuarioAtivo()
+        temAcessoLoja("closet")
 
         && request.resource.data.keys().hasAll([
           "nome",
@@ -291,7 +290,7 @@ match /controleImagensProdutos/{imagemId} {
 
       // Edição de clientes.
       allow update: if
-        usuarioAtivo()
+        temAcessoLoja("closet")
 
         && request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly([

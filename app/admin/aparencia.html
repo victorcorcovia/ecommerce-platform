@@ -10,7 +10,11 @@
   </head>
 
   <body>
-    <div class="admin-container">
+    <div class="admin-acesso">
+      <p id="estadoAcessoAdmin" role="status">Verificando acesso…</p>
+      <button id="tentarAcessoAdmin" type="button" hidden>Tentar novamente</button>
+    </div>
+    <div class="admin-container" hidden inert>
       <!-- MENU LATERAL -->
       <aside class="sidebar">
         <div class="logo">
@@ -306,11 +310,15 @@
     </div>
 
     <!-- SCRIPTS -->
-    <script type="module" src="./auth-guard.js"></script>
+    <script type="module">
+      import { protegerPaginaAdmin } from "./auth-guard.js";
+      protegerPaginaAdmin(() => Promise.all([
+        import("./aparencia.js"),
+        import("./novidades.js"),
+        import("./aparencia-categorias.js"),
+      ]));
+    </script>
     <script type="module" src="./tema.js"></script>
-    <script type="module" src="./aparencia.js"></script>
-    <script type="module" src="./novidades.js"></script>
     <script src="./cabecalho-mobile.js"></script>
-    <script type="module" src="./aparencia-categorias.js"></script>
   </body>
 </html>

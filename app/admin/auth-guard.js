@@ -1,131 +1,110 @@
-// ==========================================
-// PROTEÇÃO DO PAINEL ADMINISTRATIVO
-// ==========================================
-
 import { auth, db } from "./firebase-config.js";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { temPermissaoAdministrativa } from "./permissoes-admin.js";
 
-import {
-  onAuthStateChanged,
-  signOut
-} from "firebase/auth";
+export function protegerPaginaAdmin(carregarPagina) {
+  const painel = document.querySelector(".admin-container");
+  const mensagem = document.getElementById("estadoAcessoAdmin");
+  const tentar = document.getElementById("tentarAcessoAdmin");
+  let pararPermissoes;
+  let carregamento;
+  let prazo;
+  let geracao = 0;
+  let usuarioDaPagina;
+  let encerrado = false;
 
-import {
-  doc,
-  getDoc
-} from "firebase/firestore";
-
-
-// ==========================================
-// VERIFICAR USUÁRIO
-// ==========================================
-
-onAuthStateChanged(auth, async (usuario) => {
-
-  // Não está autenticado
-  if (!usuario) {
-    window.location.replace("./index.html");
-    return;
+  function bloquear(texto, podeTentar = false) {
+    painel.hidden = true;
+    painel.inert = true;
+    mensagem.textContent = texto;
+    tentar.hidden = !podeTentar;
   }
 
-  try {
+  function informarFalha() {
+    clearTimeout(prazo);
+    bloquear("Não foi possível confirmar o acesso. Verifique a conexão e tente novamente.", true);
+  }
 
-    // Buscar cadastro administrativo usando o UID
-    const referenciaUsuario = doc(db, "usuarios", usuario.uid);
+  function voltarAoLogin(acessoNegado = false) {
+    clearTimeout(prazo);
+    bloquear("Voltando ao login…");
+    encerrado = true;
+    pararPermissoes?.();
+    window.location.replace(acessoNegado ? "./index.html?acesso=negado" : "./index.html");
+  }
 
-    const documentoUsuario = await getDoc(referenciaUsuario);
+  function aguardarServidor() {
+    bloquear("Verificando acesso…");
+    clearTimeout(prazo);
+    prazo = setTimeout(informarFalha, 8000);
+  }
 
-
-    // Usuário autenticado, mas sem cadastro administrativo
-    if (!documentoUsuario.exists()) {
-
-      console.error("Usuário não possui cadastro administrativo.");
-
-      await signOut(auth);
-
-      window.location.replace("./index.html");
-
+  function verificar(usuario) {
+    if (encerrado) return;
+    const atual = ++geracao;
+    pararPermissoes?.();
+    aguardarServidor();
+    if (usuario && usuarioDaPagina && usuario.uid !== usuarioDaPagina) {
+      encerrado = true;
+      clearTimeout(prazo);
+      window.location.reload();
       return;
     }
 
-
-    // Dados salvos no Firestore
-    const dadosUsuario = documentoUsuario.data();
-
-
-    // Verificar se o usuário está ativo
-    if (dadosUsuario.ativo !== true) {
-
-      console.error("Usuário administrativo desativado.");
-
-      await signOut(auth);
-
-      window.location.replace("./index.html");
-
+    if (!usuario) {
+      voltarAoLogin();
       return;
     }
 
+    pararPermissoes = onSnapshot(
+      doc(db, "usuarios", usuario.uid),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (encerrado || atual !== geracao || auth.currentUser !== usuario) return;
+        if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+          if (!painel.hidden) aguardarServidor();
+          return;
+        }
+        if (!temPermissaoAdministrativa(snapshot)) {
+          voltarAoLogin(true);
+          return;
+        }
 
-    // ==========================================
-    // DADOS DO USUÁRIO
-    // ==========================================
+        clearTimeout(prazo);
+        const usuarioEmail = document.getElementById("usuarioEmail");
+        if (usuarioEmail) usuarioEmail.textContent = usuario.email;
+        usuarioDaPagina = usuario.uid;
+        painel.inert = false;
+        painel.hidden = false;
+        carregamento ??= Promise.resolve().then(carregarPagina).catch(() => {
+          if (encerrado) return;
+          pararPermissoes?.();
+          ++geracao;
+          informarFalha();
+        });
+      },
+      () => {
+        if (atual === geracao && !encerrado) informarFalha();
+      },
+    );
+  }
 
-    console.log("Usuário autenticado:", {
-      nome: dadosUsuario.nome,
-      funcao: dadosUsuario.funcao,
-      lojas: dadosUsuario.lojas
-    });
+  aguardarServidor();
+  onAuthStateChanged(auth, verificar, informarFalha);
+  tentar.addEventListener("click", () => window.location.reload());
 
-
-    // Mostrar e-mail no painel
-    const usuarioEmail = document.getElementById("usuarioEmail");
-
-    if (usuarioEmail) {
-      usuarioEmail.textContent = usuario.email;
-    }
-
-
-} catch (erro) {
-  console.error("Erro ao verificar usuário:", erro);
-
-  // TEMPORÁRIO: manter a sessão para investigar o problema.
-  const aviso = document.createElement("pre");
-  aviso.style.cssText =
-    "margin:20px;padding:16px;background:#fee;color:#900;white-space:pre-wrap;";
-
-  aviso.textContent =
-    "Falha ao verificar o administrador:\n" +
-    (erro?.code || "") +
-    "\n" +
-    (erro?.message || String(erro));
-
-  document.body.prepend(aviso);
-}
-
-});
-
-
-// ==========================================
-// SAIR DO PAINEL
-// ==========================================
-
-const btnSair = document.getElementById("btnSair");
-
-if (btnSair) {
-
-  btnSair.addEventListener("click", async () => {
-
+  document.getElementById("btnSair")?.addEventListener("click", async () => {
+    clearTimeout(prazo);
+    bloquear("Encerrando sessão…");
+    encerrado = true;
+    pararPermissoes?.();
     try {
-
       await signOut(auth);
-
-      window.location.replace("./index.html");
-
     } catch (erro) {
-
-      console.error("Erro ao sair:", erro);
-
+      console.error("Falha ao encerrar a sessão administrativa:", erro);
+    } finally {
+      window.location.replace("./index.html");
     }
-
   });
-
 }

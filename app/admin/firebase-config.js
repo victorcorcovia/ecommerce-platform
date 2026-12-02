@@ -51,9 +51,13 @@ const db = getFirestore(app);
 const functions = getFunctions(app, "us-central1");
 
 if (local) {
-  connectAuthEmulator(auth, "http://127.0.0.1:9099");
-  connectFirestoreEmulator(db, "127.0.0.1", 8080);
-  connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+  const etapaAutorizacao = import.meta.env.VITE_LOLLY_EMULADORES_AUTORIZACAO === "true";
+  const portas = etapaAutorizacao
+    ? { auth: 9199, firestore: 8082, functions: 5101 }
+    : { auth: 9099, firestore: 8080, functions: 5001 };
+  connectAuthEmulator(auth, `http://127.0.0.1:${portas.auth}`);
+  connectFirestoreEmulator(db, "127.0.0.1", portas.firestore);
+  connectFunctionsEmulator(functions, "127.0.0.1", portas.functions);
 }
 
 export { app, auth, db, functions, httpsCallable };

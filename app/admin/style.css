@@ -5429,3 +5429,26 @@ body:has(#tabelaEstoque) .barra-produtos {
     padding: 12px;
   }
 }
+.admin-container[hidden],
+body:has(.admin-container:not([hidden])) .admin-acesso {
+  display: none !important;
+}
+
+.admin-acesso {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.admin-acesso button:not([hidden]) {
+  padding: 8px 14px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

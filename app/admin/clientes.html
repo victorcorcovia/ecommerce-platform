@@ -8,7 +8,11 @@
   </head>
 
   <body>
-    <div class="admin-container">
+    <div class="admin-acesso">
+      <p id="estadoAcessoAdmin" role="status">Verificando acesso…</p>
+      <button id="tentarAcessoAdmin" type="button" hidden>Tentar novamente</button>
+    </div>
+    <div class="admin-container" hidden inert>
       <aside class="sidebar">
         <div class="logo">
           <h2>Lolly Closet</h2>
@@ -271,8 +275,10 @@
       </main>
     </div>
 
-    <script type="module" src="./clientes.js"></script>
-    <script type="module" src="./auth-guard.js"></script>
+    <script type="module">
+      import { protegerPaginaAdmin } from "./auth-guard.js";
+      protegerPaginaAdmin(() => import("./clientes.js"));
+    </script>
     <script type="module" src="./tema.js"></script>
     <script src="./cabecalho-mobile.js"></script>
   </body>
