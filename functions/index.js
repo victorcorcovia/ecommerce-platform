@@ -2107,10 +2107,10 @@ exports.salvarNovidadesLoja = onCall(
   async (request) => {
     const { loja, produtosIds } = request.data || {};
 
-    // Validar administrador e acesso Ã  loja
+    // Validar administrador e acesso à loja
     await validarAdministrador(request, loja);
 
-    // Validar a seleÃ§Ã£o
+    // Validar a seleção
     if (
       !Array.isArray(produtosIds) ||
       produtosIds.length > 3 ||
@@ -2121,12 +2121,12 @@ exports.salvarNovidadesLoja = onCall(
     ) {
       throw new HttpsError(
         "invalid-argument",
-        "Selecione atÃ© 3 produtos vÃ¡lidos, sem duplicaÃ§Ãµes.",
+        "Selecione até 3 produtos válidos, sem duplicações.",
       );
     }
 
-    // Confirmar que os produtos pertencem Ã  loja
-    // e estÃ£o disponÃ­veis no catÃ¡logo pÃºblico.
+    // Confirmar que os produtos pertencem à loja
+    // e existem no catálogo público.
     for (const produtoId of produtosIds) {
       const documento = await db
         .collection("catalogoPublico")
@@ -2136,7 +2136,7 @@ exports.salvarNovidadesLoja = onCall(
       if (!documento.exists || documento.data().loja !== loja) {
         throw new HttpsError(
           "failed-precondition",
-          "Um dos produtos nÃ£o estÃ¡ publicado nesta loja.",
+          "Um dos produtos não está publicado nesta loja.",
         );
       }
     }

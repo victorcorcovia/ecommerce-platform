@@ -32,7 +32,7 @@ function criarApp(nome) {
   apps.push(app);
   const functions = getFunctions(app);
   connectFunctionsEmulator(functions, "127.0.0.1", functionsPort);
-  return { app, salvarBanner: httpsCallable(functions, "salvarBannerLoja") };
+  return { app, salvarBanner: httpsCallable(functions, "salvarBannerLoja"), salvarNovidades: httpsCallable(functions, "salvarNovidadesLoja") };
 }
 
 before(async () => {
@@ -45,7 +45,7 @@ before(async () => {
     },
   });
   for (const [nome, perfil] of perfis) {
-    const { app, salvarBanner } = criarApp(nome);
+    const { app, salvarBanner, salvarNovidades } = criarApp(nome);
     const auth = getAuth(app);
     connectAuthEmulator(auth, "http://127.0.0.1:" + authPort, { disableWarnings: true });
     const { user } = await createUserWithEmailAndPassword(auth, nome + "@example.test", "synthetic-password");
@@ -53,6 +53,7 @@ before(async () => {
       uid: user.uid,
       db: ambiente.authenticatedContext(user.uid).firestore(),
       salvarBanner,
+      salvarNovidades,
     });
     if (perfil) {
       await ambiente.withSecurityRulesDisabled((contexto) =>
@@ -143,4 +144,24 @@ test("desativacao, remocao da loja e exclusao do cadastro interrompem novas oper
     await verificarBloqueio(db);
     await assert.rejects(salvarBanner(banner), { code: "functions/permission-denied" });
   }
+});
+
+test("Novidades salva publicado e rejeita despublicacao sem alterar a selecao salva", async () => {
+  const { salvarNovidades } = sessoes.get("admin");
+  await ambiente.withSecurityRulesDisabled(async (contexto) => {
+    const db = contexto.firestore();
+    await setDoc(doc(db, "usuarios", sessoes.get("admin").uid), perfis[1][1]);
+    await setDoc(doc(db, "catalogoPublico", "novidade-publicada"), { loja: "closet", nome: "Novidade" });
+  });
+  const dados = { loja: "closet", produtosIds: ["novidade-publicada"] };
+  assert.equal((await salvarNovidades(dados)).data.sucesso, true);
+  await ambiente.withSecurityRulesDisabled((contexto) =>
+    deleteDoc(doc(contexto.firestore(), "catalogoPublico", "novidade-publicada")));
+  await assert.rejects(salvarNovidades(dados), {
+    code: "functions/failed-precondition",
+    message: /^Um dos produtos n\u00e3o est\u00e1 publicado nesta loja\.(?: \[400\])?$/,
+  });
+  const publico = ambiente.unauthenticatedContext().firestore();
+  assert.deepEqual((await getDoc(doc(publico, "aparenciaLojas", "closet"))).data().novidades.produtosIds,
+    ["novidade-publicada"]);
 });

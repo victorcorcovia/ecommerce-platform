@@ -30,7 +30,7 @@ async function carregarProdutosNovidades() {
 
   try {
     const consulta = query(
-      collection(db, "produtos"),
+      collection(db, "catalogoPublico"),
       where("loja", "==", loja),
     );
 
@@ -52,12 +52,23 @@ async function carregarProdutosNovidades() {
     carregamentoConcluido = true;
     botaoSalvarNovidades.disabled = false;
 
-    if (resultado.empty) {
-      listaProdutos.textContent = "Nenhum produto cadastrado nesta loja.";
-      return;
+    const publicados = resultado.docs.filter((documento) => {
+      const { nome } = documento.data();
+      return typeof nome === "string" && nome.trim().length > 0;
+    });
+    if (publicados.length === 0) {
+      listaProdutos.textContent = "Nenhum produto publicado nesta loja.";
     }
 
-    resultado.forEach((documento) => {
+    const elegiveis = new Set(publicados.map((documento) => documento.id));
+    if ([...idsSalvos].some((id) => !elegiveis.has(id))) {
+      const aviso = document.createElement("p");
+      aviso.setAttribute("role", "status");
+      aviso.textContent = "Um destaque salvo deixou de estar publicado nesta loja.";
+      listaProdutos.appendChild(aviso);
+    }
+
+    publicados.forEach((documento) => {
       const produto = documento.data();
 
       // Card do produto
@@ -68,7 +79,7 @@ async function carregarProdutosNovidades() {
       const imagem = document.createElement("img");
       imagem.className = "produto-novidade-imagem";
 
-      const urlImagem = urlImagemCloudinary(produto.imagens?.[0]?.url, "produtos");
+      const urlImagem = urlImagemCloudinary(produto.imagens?.[0], "produtos");
 
       imagem.src = urlImagem.startsWith("https://")
         ? urlImagem
@@ -159,7 +170,12 @@ botaoSalvarNovidades.addEventListener("click", async () => {
     alert("Novidades salvas com sucesso!");
   } catch (erro) {
     console.error("Erro ao salvar Novidades:", erro);
-    alert("Não foi possível salvar as Novidades: " + erro.message);
+    if (erro?.code === "functions/failed-precondition") {
+      await carregarProdutosNovidades();
+      alert("A seleção mudou. Confira os produtos publicados e selecione novamente.");
+    } else {
+      alert("Não foi possível salvar as Novidades: " + erro.message);
+    }
   } finally {
     if (carregamentoConcluido) {
       botaoSalvarNovidades.disabled = false;
